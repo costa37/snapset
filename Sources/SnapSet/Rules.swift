@@ -24,7 +24,7 @@ struct Rule: Codable, Identifiable {
     var displayID: String
     var displayName: String
     var placement: Placement = .wide
-    var matchKind: MatchKind = .title
+    var matchKind: MatchKind = .all
     var matchValue = ""
 
     func matches(_ window: WindowIdentity) -> Bool {

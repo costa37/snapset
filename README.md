@@ -2,11 +2,11 @@
 
 Put each window back where it belongs. A native Apple silicon macOS app with a table of open windows, saved display/placement rules, a menu-bar action, and automatic restoration after monitors reconnect.
 
-**macOS 13+ · Apple silicon · Version 0.3.6**
+**macOS 13+ · Apple silicon · Version 0.3.7**
 
 ## Install
 
-1. Download `SnapSet-0.3.6-arm64.zip` from [Releases](https://github.com/costa37/snapset/releases).
+1. Download `SnapSet-0.3.7-arm64.zip` from [Releases](https://github.com/costa37/snapset/releases).
 2. Unzip and move **SnapSet.app** into Applications, then open it.
 3. This personal build is ad-hoc signed and not Apple-notarized. If macOS blocks it, review System Settings → Privacy & Security and use **Open Anyway** only if you trust the download. Managed Macs may prohibit it.
 4. Click **Enable access…** and enable SnapSet in Privacy & Security → Accessibility. Return to SnapSet and click **Refresh windows**. If needed, quit and reopen the app.
@@ -31,12 +31,12 @@ Press **/** while the settings window is active to focus search (unless you are 
 
 ## Multiple windows from one app
 
-Each window can have its own rule and a different monitor/size. SnapSet remembers the selected live window through title changes until it closes or SnapSet quits. Across restarts, saved matching uses:
+New rules match **All app windows** by default. To give a window its own rule, change Match under Saved rules and enter its document URL or title. SnapSet remembers the selected live window through title changes until it closes or SnapSet quits. Across restarts, saved matching uses:
 
 - **Document URL** when provided by the app; usually the most stable identity for an open document.
-- **Exact title** otherwise. Browser titles can change with the active tab.
+- **Exact title** for a specific window. Browser titles can change with the active tab.
 - **Title contains**, editable under Saved rules, for a stable project name or another unique fragment. Matching is case-insensitive.
-- **All app windows**, an explicit option applying the same rectangle to every standard window of that app. These windows may overlap.
+- **All app windows**, the default, applying the same rectangle to every standard window of that app. These windows may overlap.
 
 Window order and transient window numbers are not persistent identities. If a rule matches multiple windows after restart, SnapSet skips it and reports ambiguity. If multiple rules target one window, that window is skipped. Give similar windows distinct titles or more specific matching rules. A blank/untitled window can be tracked in the current session, but needs a unique persistent match for future launches.
 

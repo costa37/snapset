@@ -231,19 +231,21 @@ final class WindowManager: ObservableObject {
         if displayID == Display.mainTarget { name = "Main display" }
         else if let display = displays.first(where: { $0.id == displayID }) { name = display.name }
         else { return }
-        if var existing = rule(for: window), existing.matchKind != .all,
+        if var existing = rule(for: window),
            let index = configuration.rules.firstIndex(where: { $0.id == existing.id }) {
             existing.displayID = displayID; existing.displayName = name; existing.placement = placement
             configuration.rules[index] = existing
-            sessionBindings[existing.id] = window.element
+            if existing.matchKind != .all { sessionBindings[existing.id] = window.element }
         } else {
-            let document = window.identity.document
+            guard !configuration.rules.contains(where: { $0.bundleID == window.identity.bundleID && $0.matchKind == .all }) else {
+                status = "Overlapping rules for this app. Edit the existing rules in Saved rules."
+                return
+            }
             let rule = Rule(appName: window.appName, bundleID: window.identity.bundleID, displayID: displayID, displayName: name,
-                placement: placement, matchKind: document.isEmpty ? .title : .document, matchValue: document.isEmpty ? window.identity.title : document)
+                placement: placement)
             configuration.rules.append(rule)
-            sessionBindings[rule.id] = window.element
         }
-        status = "Rule saved. It tracks this window while open; after restart, its document/title must match uniquely. Edit matching in Saved rules."
+        status = "Rule saved. Edit matching in Saved rules."
     }
     func clearBinding(_ id: UUID) { sessionBindings.removeValue(forKey: id) }
     func remove(_ id: UUID) {

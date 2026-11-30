@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7
+
+- New saved rules match all app windows by default. Updating an app-wide rule from another window keeps a single rule. Existing match choices are preserved.
+
 ## 0.3.6
 
 - Compact, centered now uses 40% of the usable desktop width and 60% of its height, starting 25% from the left and 20% from the top.

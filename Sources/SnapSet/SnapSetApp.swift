@@ -118,7 +118,7 @@ struct LayoutView: View {
                     Text(manager.scanStatus).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }.padding(12).tabItem { Text("Open windows (\(countLabel(filteredWindows.count, total: manager.windows.count)))") }.tag(0)
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("One rule per window, or explicitly all windows of an app. Disabled rules leave matching windows alone. Ambiguous matches and overlapping rules are skipped. All-app rules use the same rectangle for every window.")
+                    Text("New rules match all windows of the app. Choose a document or title to target a specific window. Disabled rules leave matching windows alone. Ambiguous matches and overlapping rules are skipped. All-app rules use the same rectangle for every window.")
                         .font(.callout).foregroundStyle(.secondary)
                     if manager.configuration.rules.isEmpty {
                         Text("No exceptions saved. All eligible windows use Main display + Wide centered.")
