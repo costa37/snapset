@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8
+
+- When displays reconnect or your Mac wakes while locked, SnapSet waits for you to unlock it before restoring the layout.
+- SnapSet retries the window scan up to twice to give apps time to make their windows available.
+
 ## 0.3.7
 
 - New saved rules match all app windows by default. Updating an app-wide rule from another window keeps a single rule. Existing match choices are preserved.

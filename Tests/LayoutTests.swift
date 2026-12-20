@@ -40,6 +40,7 @@ tests.testPresetsStayInUsableScreenArea()
 try tests.testSavedRulesRoundTrip()
 try testMatchingAndMigration()
 testDefaultCoverage()
+testReconnect()
 let newRule = Rule(appName: "Test", bundleID: "test", displayID: "screen", displayName: "Screen")
 XCTAssertEqual(newRule.placement, .wide)
 XCTAssertEqual(newRule.matchKind, .all)
@@ -47,7 +48,7 @@ XCTAssertEqual(displayRole(isMain: true, isMirrored: false), "Main")
 XCTAssertEqual(displayRole(isMain: false, isMirrored: false), "Extended")
 XCTAssertEqual(displayRole(isMain: false, isMirrored: true), "Mirrored")
 XCTAssertEqual(displayRole(isMain: true, isMirrored: true), "Main (Mirrored)")
-print("Passed: coordinates, presets, persistence, matching, conflicts, migration.")
+print("Passed: coordinates, presets, persistence, matching, conflicts, migration, reconnect.")
 } }
 
 func testMatchingAndMigration() throws {
@@ -115,4 +116,30 @@ func testDefaultCoverage() {
     XCTAssertTrue(plan.assignments.isEmpty)
     XCTAssertEqual(plan.defaultWindowIndices, [2]) // An exclusion also wins over another enabled rule.
     XCTAssertEqual(Display.mainTarget, "@main")
+}
+
+func testReconnect() {
+    XCTAssertTrue(ReconnectAttempt.sessionLocked(nil))
+    XCTAssertTrue(ReconnectAttempt.sessionLocked(["CGSSessionScreenIsLocked": true]))
+    XCTAssertTrue(ReconnectAttempt.sessionLocked(["kCGSSessionOnConsoleKey": false]))
+    XCTAssertTrue(!ReconnectAttempt.sessionLocked(["kCGSSessionOnConsoleKey": true]))
+
+    var attempt = ReconnectAttempt()
+    XCTAssertTrue(attempt.ready(locked: false))
+    for _ in 0..<10 { XCTAssertTrue(!attempt.ready(locked: true)) }
+    XCTAssertTrue(!attempt.ready(locked: false))
+    XCTAssertTrue(attempt.ready(locked: false))
+    XCTAssertEqual(attempt.retriesLeft, 2)
+    XCTAssertTrue(attempt.retryAfterScan(locked: false, expected: [], found: ["other"]) == nil)
+    XCTAssertTrue(attempt.retryAfterScan(locked: false, expected: ["slack"], found: ["slack", "edge"]) == nil)
+    let first = attempt.retryAfterScan(locked: false, expected: [], found: [])!
+    let second = first.retryAfterScan(locked: false, expected: ["slack", "edge"], found: ["edge"])!
+    XCTAssertEqual(second.id, attempt.id)
+    XCTAssertTrue(second.retryAfterScan(locked: false, expected: ["slack"], found: []) == nil)
+
+    // Locking during a scan defers placement even when the retry budget is spent.
+    var deferred = second.retryAfterScan(locked: true, expected: ["edge"], found: ["edge"])!
+    XCTAssertTrue(!deferred.ready(locked: false))
+    XCTAssertTrue(deferred.ready(locked: false))
+    XCTAssertEqual(deferred.retriesLeft, 0)
 }

@@ -96,6 +96,35 @@ enum Accessibility {
     }
 }
 
+struct ReconnectAttempt {
+    let id = UUID()
+    private(set) var retriesLeft = 2
+    private var waitingForUnlock = false
+
+    static func sessionLocked(_ session: [String: Any]?) -> Bool {
+        guard let session else { return true }
+        return session["CGSSessionScreenIsLocked"] as? Bool == true ||
+            session["kCGSSessionOnConsoleKey"] as? Bool == false
+    }
+
+    // Wait one more settling interval when the desktop first becomes available.
+    mutating func ready(locked: Bool) -> Bool {
+        defer { waitingForUnlock = locked }
+        return !locked && !waitingForUnlock
+    }
+
+    func retryAfterScan(locked: Bool, expected: Set<String>, found: Set<String>) -> Self? {
+        var next = self
+        if locked {
+            next.waitingForUnlock = true
+        } else {
+            guard retriesLeft > 0, found.isEmpty || !expected.isSubset(of: found) else { return nil }
+            next.retriesLeft -= 1
+        }
+        return next
+    }
+}
+
 final class WindowManager: ObservableObject {
     @Published var configuration = Configuration() { didSet { save() } }
     @Published var displays: [Display] = []
@@ -107,6 +136,7 @@ final class WindowManager: ObservableObject {
     @Published var storageError: String?
     private var observers: [NSObjectProtocol] = []
     private var reconnectWork: DispatchWorkItem?
+    private var reconnectID: UUID?
     private var pendingApply = false
     private var pendingBundles = Set<String>()
     private var startupPending = true
@@ -167,12 +197,31 @@ final class WindowManager: ObservableObject {
         trusted = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
+    private static var desktopLocked: Bool {
+        ReconnectAttempt.sessionLocked(CGSessionCopyCurrentDictionary() as? [String: Any])
+    }
+
     private func scheduleReconnect() {
+        let attempt = ReconnectAttempt()
+        reconnectID = attempt.id
+        schedule(attempt)
+    }
+
+    private func schedule(_ attempt: ReconnectAttempt) {
         reconnectWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.displays = Display.connected()
-            if self.configuration.onReconnect { self.apply() } else { self.refresh() }
+            guard let self, self.reconnectID == attempt.id else { return }
+            guard self.configuration.onReconnect else {
+                self.reconnectID = nil
+                self.refresh()
+                return
+            }
+            var next = attempt
+            guard next.ready(locked: Self.desktopLocked), !self.busy else {
+                self.schedule(next)
+                return
+            }
+            self.apply(reconnect: next)
         }
         reconnectWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
@@ -194,7 +243,8 @@ final class WindowManager: ObservableObject {
         guard trusted else { return }
         if startupPending {
             startupPending = false
-            apply()
+            if configuration.onReconnect && Self.desktopLocked { scheduleReconnect() }
+            else { apply() }
             return
         }
         guard !busy else { return }
@@ -252,7 +302,11 @@ final class WindowManager: ObservableObject {
         sessionBindings.removeValue(forKey: id)
         configuration.rules.removeAll { $0.id == id }
     }
-    func apply(bundleID: String? = nil) {
+    func apply(bundleID: String? = nil, reconnect: ReconnectAttempt? = nil) {
+        if bundleID == nil && reconnect == nil {
+            reconnectID = nil
+            reconnectWork?.cancel()
+        }
         trusted = AXIsProcessTrusted()
         guard trusted else { status = "Enable Accessibility access to inspect and move windows."; return }
         guard storageError == nil else { return }
@@ -268,6 +322,28 @@ final class WindowManager: ObservableObject {
         busy = true; status = "Applying layout…"
         queue.async {
             let scan = Accessibility.scan(apps: applications)
+            if let attempt = reconnect {
+                // A newer display change or manual apply supersedes this scan.
+                guard DispatchQueue.main.sync(execute: {
+                    self.reconnectID == attempt.id && self.configuration.onReconnect
+                }) else {
+                    DispatchQueue.main.async { self.status = "Layout cancelled."; self.finish() }
+                    return
+                }
+                let running = Set(applications.compactMap(\.bundleIdentifier))
+                let expected = Set(rules.filter(\.enabled).map(\.bundleID)).intersection(running)
+                let found = Set(scan.windows.map(\.identity.bundleID))
+                if let retry = attempt.retryAfterScan(locked: Self.desktopLocked, expected: expected, found: found) {
+                    DispatchQueue.main.async {
+                        if self.reconnectID == retry.id {
+                            self.status = "Waiting for windows…"
+                            self.schedule(retry)
+                        }
+                        self.finish()
+                    }
+                    return
+                }
+            }
             let indexes = bindings.compactMapValues { element in scan.windows.firstIndex { CFEqual(element, $0.element) } }
             let plan = makePlan(rules: rules, windows: scan.windows.map(\.identity), bindings: indexes)
             var messages = plan.messages

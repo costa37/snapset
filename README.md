@@ -2,11 +2,11 @@
 
 Put each window back where it belongs. A native Apple silicon macOS app with a table of open windows, saved display/placement rules, a menu-bar action, and automatic restoration after monitors reconnect.
 
-**macOS 13+ · Apple silicon · Version 0.3.7**
+**macOS 13+ · Apple silicon · Version 0.3.8**
 
 ## Install
 
-1. Download `SnapSet-0.3.7-arm64.zip` from [Releases](https://github.com/costa37/snapset/releases).
+1. Download `SnapSet-0.3.8-arm64.zip` from [Releases](https://github.com/costa37/snapset/releases).
 2. Unzip and move **SnapSet.app** into Applications, then open it.
 3. This personal build is ad-hoc signed and not Apple-notarized. If macOS blocks it, review System Settings → Privacy & Security and use **Open Anyway** only if you trust the download. Managed Macs may prohibit it.
 4. Click **Enable access…** and enable SnapSet in Privacy & Security → Accessibility. Return to SnapSet and click **Refresh windows**. If needed, quit and reopen the app.
@@ -23,7 +23,7 @@ The default for unsaved windows and new rules is **Main display + Wide centered*
 
 Available placements: Wide centered, almost maximized (12-point margin), maximized within the desktop, half width centered, left half, right half, and compact centered (60% width / 70% height). The Dock/menu bar are excluded. Maximizing does not enter macOS full-screen mode.
 
-Automatic restoration after display changes or wake is enabled by default, with a two-second settling delay. Application-focus activation is optional and starts off. Missing displays are skipped. Apps must be running; minimized and full-screen windows are not moved.
+Automatic restoration after display changes or wake is enabled by default, with a two-second settling delay. If your Mac is locked, SnapSet waits until you unlock it. It retries the scan up to twice at two-second intervals if no windows appear or a running app with an enabled rule has no visible standard windows. Application-focus activation is optional and starts off. Missing displays are skipped. Apps must be running; minimized and full-screen windows are not moved.
 
 ## Find an app
 
